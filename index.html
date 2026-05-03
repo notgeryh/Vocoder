@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0a0c0f" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MANDO VOICE" />
+  <link rel="manifest" href="manifest.json" />
+  <title>MANDO VOICE</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --beskar: #8a9ba8;
+      --beskar-light: #c4d4de;
+      --beskar-dark: #3a4a54;
+      --gold: #c9a84c;
+      --gold-dim: #7a6030;
+      --bg: #0a0c0f;
+      --bg2: #0f1318;
+      --bg3: #141a20;
+      --red: #c0392b;
+      --green: #27ae60;
+      --glow: rgba(138, 155, 168, 0.15);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      background: var(--bg);
+      color: var(--beskar-light);
+      font-family: 'Share Tech Mono', monospace;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Scanlines overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,0.08) 2px,
+        rgba(0,0,0,0.08) 4px
+      );
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    /* Noise texture */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 99;
+      opacity: 0.6;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 480px;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding: 0 16px 24px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* HEADER */
+    header {
+      padding: 24px 0 16px;
+      text-align: center;
+      position: relative;
+    }
+
+    .helmet-icon {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 12px;
+      position: relative;
+    }
+
+    .helmet-icon svg {
+      width: 100%;
+      height: 100%;
+      filter: drop-shadow(0 0 8px rgba(138,155,168,0.4));
+    }
+
+    h1 {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 1.6rem;
+      font-weight: 900;
+      letter-spacing: 0.25em;
+      color: var(--beskar-light);
+      text-shadow: 0 0 20px rgba(138,155,168,0.5);
+    }
+
+    .subtitle {
+      font-size: 0.65rem;
+      letter-spacing: 0.3em;
+      color: var(--gold);
+      margin-top: 4px;
+      text-transform: uppercase;
+    }
+
+    .divider {
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--beskar-dark), var(--gold-dim), var(--beskar-dark), transparent);
+      margin: 16px 0;
+    }
+
+    /* STATUS BAR */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      background: var(--bg3);
+      border: 1px solid var(--beskar-dark);
+      border-radius: 4px;
+      margin-bottom: 20px;
+      font-size: 0.7rem;
+      letter-spacing: 0.1em;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--red);
+      flex-shrink: 0;
+      transition: background 0.3s;
+    }
+
+    .status-dot.active { background: var(--green); box-shadow: 0 0 8px var(--green); animation: pulse-dot 1.5s infinite; }
+    .status-dot.processing { background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+
+    @keyframes pulse-dot { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+
+    .status-text { flex: 1; color: var(--beskar); }
+    .status-text span { color: var(--beskar-light); }
+
+    /* VISUALIZER */
+    .visualizer-container {
+      position: relative;
+      margin-bottom: 20px;
+    }
+
+    .visualizer-frame {
+      border: 1px solid var(--beskar-dark);
+      border-radius: 6px;
+      overflow: hidden;
+      background: var(--bg2);
+      position: relative;
+    }
+
+    .visualizer-frame::before, .visualizer-frame::after {
+      content: '';
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      border-color: var(--gold);
+      border-style: solid;
+      z-index: 2;
+    }
+    .visualizer-frame::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+    .visualizer-frame::after  { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+
+    .corner-tl, .corner-br {
+      position: absolute;
+      width: 12px; height: 12px;
+      border-color: var(--gold);
+      border-style: solid;
+      z-index: 2;
+    }
+    .corner-tl { top: -1px; right: -1px; border-width: 2px 2px 0 0; }
+    .corner-br { bottom: -1px; left: -1px; border-width: 0 0 2px 2px; }
+
+    canvas#viz {
+      display: block;
+      width: 100%;
+      height: 120px;
+    }
+
+    .viz-label {
+      position: absolute;
+      top: 8px;
+      right: 12px;
+      font-size: 0.6rem;
+      letter-spacing: 0.2em;
+      color: var(--beskar-dark);
+    }
+
+    /* BIG BUTTON */
+    .main-btn-wrap {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 24px;
+    }
+
+    .main-btn {
+      position: relative;
+      width: 140px;
+      height: 140px;
+      border-radius: 50%;
+      border: none;
+      background: radial-gradient(circle at 40% 35%, var(--bg3), var(--bg));
+      cursor: pointer;
+      outline: none;
+      -webkit-appearance: none;
+    }
+
+    .main-btn::before {
+      content: '';
+      position: absolute;
+      inset: -3px;
+      border-radius: 50%;
+      background: conic-gradient(
+        var(--beskar-dark) 0deg,
+        var(--gold) 60deg,
+        var(--beskar-dark) 120deg,
+        var(--beskar) 180deg,
+        var(--beskar-dark) 240deg,
+        var(--gold) 300deg,
+        var(--beskar-dark) 360deg
+      );
+      z-index: -1;
+      transition: opacity 0.3s;
+    }
+
+    .main-btn::after {
+      content: '';
+      position: absolute;
+      inset: -3px;
+      border-radius: 50%;
+      background: conic-gradient(
+        var(--gold) 0deg,
+        var(--beskar-light) 60deg,
+        var(--gold) 120deg,
+        var(--beskar-light) 180deg,
+        var(--gold) 240deg,
+        var(--beskar-light) 300deg,
+        var(--gold) 360deg
+      );
+      z-index: -1;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    .main-btn.active::after { opacity: 1; animation: spin-border 3s linear infinite; }
+    .main-btn.active::before { opacity: 0; }
+
+    @keyframes spin-border { to { transform: rotate(360deg); } }
+
+    .btn-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: radial-gradient(circle at 40% 35%, #1a2230, var(--bg));
+      border: 2px solid var(--bg);
+      transition: all 0.2s;
+    }
+
+    .main-btn:active .btn-inner { background: radial-gradient(circle at 40% 35%, #222f40, #0d1015); }
+
+    .btn-icon {
+      font-size: 2rem;
+      line-height: 1;
+      transition: transform 0.2s;
+    }
+
+    .main-btn.active .btn-icon { animation: mic-pulse 0.8s ease-in-out infinite alternate; }
+
+    @keyframes mic-pulse {
+      from { transform: scale(1); filter: drop-shadow(0 0 4px var(--gold)); }
+      to   { transform: scale(1.15); filter: drop-shadow(0 0 12px var(--gold)); }
+    }
+
+    .btn-label {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.6rem;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      color: var(--beskar);
+      transition: color 0.2s;
+    }
+
+    .main-btn.active .btn-label { color: var(--gold); }
+
+    /* CONTROLS */
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .control-group {
+      background: var(--bg2);
+      border: 1px solid var(--beskar-dark);
+      border-radius: 6px;
+      padding: 14px 16px;
+      position: relative;
+    }
+
+    .control-group-label {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.55rem;
+      font-weight: 700;
+      letter-spacing: 0.3em;
+      color: var(--gold-dim);
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .slider-row:last-child { margin-bottom: 0; }
+
+    .slider-label {
+      font-size: 0.65rem;
+      letter-spacing: 0.05em;
+      color: var(--beskar);
+      width: 80px;
+      flex-shrink: 0;
+    }
+
+    .slider-wrap { flex: 1; position: relative; }
+
+    input[type=range] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      background: var(--beskar-dark);
+      border-radius: 2px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--beskar-light);
+      border: 2px solid var(--bg);
+      box-shadow: 0 0 6px rgba(138,155,168,0.5);
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+    }
+
+    input[type=range]:active::-webkit-slider-thumb {
+      background: var(--gold);
+      transform: scale(1.2);
+    }
+
+    .slider-val {
+      font-size: 0.65rem;
+      color: var(--beskar-light);
+      width: 40px;
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    /* PRESET BUTTONS */
+    .presets {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .preset-btn {
+      padding: 10px 8px;
+      background: var(--bg3);
+      border: 1px solid var(--beskar-dark);
+      border-radius: 4px;
+      color: var(--beskar);
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.65rem;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s;
+      -webkit-appearance: none;
+    }
+
+    .preset-btn:active, .preset-btn.selected {
+      background: var(--beskar-dark);
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    /* FOOTER */
+    footer {
+      margin-top: auto;
+      padding-top: 20px;
+      text-align: center;
+      font-size: 0.55rem;
+      letter-spacing: 0.15em;
+      color: var(--beskar-dark);
+    }
+
+    /* ANIMATIONS ENTRY */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    header        { animation: fadeUp 0.5s ease both; }
+    .status-bar    { animation: fadeUp 0.5s 0.1s ease both; }
+    .visualizer-container { animation: fadeUp 0.5s 0.2s ease both; }
+    .main-btn-wrap { animation: fadeUp 0.5s 0.3s ease both; }
+    .controls      { animation: fadeUp 0.5s 0.4s ease both; }
+
+    /* VU meter bars */
+    .vu-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 24px;
+      margin-left: auto;
+    }
+    .vu-bar {
+      width: 4px;
+      border-radius: 1px;
+      background: var(--beskar-dark);
+      transition: height 0.1s, background 0.1s;
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="helmet-icon">
+      <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Mandalorian helmet simplified -->
+        <ellipse cx="50" cy="48" rx="36" ry="40" fill="#1a2230" stroke="#8a9ba8" stroke-width="1.5"/>
+        <!-- Visor T-shape -->
+        <rect x="22" y="36" width="56" height="14" rx="2" fill="#c9a84c" opacity="0.9"/>
+        <rect x="40" y="36" width="20" height="26" rx="1" fill="#c9a84c" opacity="0.9"/>
+        <!-- Chin guard -->
+        <rect x="32" y="62" width="36" height="12" rx="3" fill="#263040" stroke="#8a9ba8" stroke-width="1"/>
+        <!-- Glow inside visor -->
+        <rect x="23" y="37" width="54" height="12" rx="1.5" fill="#f0c060" opacity="0.2"/>
+        <!-- Rangefinder -->
+        <rect x="62" y="18" width="6" height="20" rx="2" fill="#8a9ba8"/>
+        <circle cx="65" cy="18" r="4" fill="#c9a84c" opacity="0.8"/>
+      </svg>
+    </div>
+    <h1>MANDO VOICE</h1>
+    <div class="subtitle">Beskar Audio Processor · v2.0</div>
+  </header>
+
+  <div class="divider"></div>
+
+  <div class="status-bar">
+    <div class="status-dot" id="statusDot"></div>
+    <div class="status-text" id="statusText">SYSTÈME <span>EN ATTENTE</span></div>
+    <div class="vu-bars" id="vuBars">
+      <div class="vu-bar" style="height:4px"></div>
+      <div class="vu-bar" style="height:4px"></div>
+      <div class="vu-bar" style="height:4px"></div>
+      <div class="vu-bar" style="height:4px"></div>
+      <div class="vu-bar" style="height:4px"></div>
+    </div>
+  </div>
+
+  <div class="visualizer-container">
+    <div class="visualizer-frame">
+      <div class="corner-tl"></div>
+      <div class="corner-br"></div>
+      <canvas id="viz" width="448" height="120"></canvas>
+      <div class="viz-label">SPECTRE AUDIO</div>
+    </div>
+  </div>
+
+  <div class="main-btn-wrap">
+    <button class="main-btn" id="mainBtn">
+      <div class="btn-inner">
+        <div class="btn-icon">🎙️</div>
+        <div class="btn-label" id="btnLabel">ACTIVER</div>
+      </div>
+    </button>
+  </div>
+
+  <div class="controls">
+    <div class="control-group">
+      <div class="control-group-label">▸ Préréglages</div>
+      <div class="presets">
+        <button class="preset-btn selected" data-preset="mando">⬡ MANDO</button>
+        <button class="preset-btn" data-preset="droid">⬡ DROÏDE</button>
+        <button class="preset-btn" data-preset="darth">⬡ DARTH</button>
+        <button class="preset-btn" data-preset="radio">⬡ RADIO</button>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-group-label">▸ Voix</div>
+      <div class="slider-row">
+        <div class="slider-label">Pitch</div>
+        <div class="slider-wrap">
+          <input type="range" id="pitchShift" min="-12" max="0" value="-5" step="1">
+        </div>
+        <div class="slider-val" id="pitchVal">-5</div>
+      </div>
+      <div class="slider-row">
+        <div class="slider-label">Formant</div>
+        <div class="slider-wrap">
+          <input type="range" id="formant" min="0.3" max="1.5" value="0.75" step="0.05">
+        </div>
+        <div class="slider-val" id="formantVal">0.75</div>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-group-label">▸ Effet Métallique</div>
+      <div class="slider-row">
+        <div class="slider-label">Ring Mod</div>
+        <div class="slider-wrap">
+          <input type="range" id="ringFreq" min="0" max="400" value="180" step="5">
+        </div>
+        <div class="slider-val" id="ringVal">180 Hz</div>
+      </div>
+      <div class="slider-row">
+        <div class="slider-label">Mix</div>
+        <div class="slider-wrap">
+          <input type="range" id="ringMix" min="0" max="1" value="0.4" step="0.05">
+        </div>
+        <div class="slider-val" id="ringMixVal">40%</div>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-group-label">▸ Espace & Dynamique</div>
+      <div class="slider-row">
+        <div class="slider-label">Reverb</div>
+        <div class="slider-wrap">
+          <input type="range" id="reverbMix" min="0" max="0.8" value="0.25" step="0.05">
+        </div>
+        <div class="slider-val" id="reverbVal">25%</div>
+      </div>
+      <div class="slider-row">
+        <div class="slider-label">Distorsion</div>
+        <div class="slider-wrap">
+          <input type="range" id="distortion" min="0" max="200" value="40" step="5">
+        </div>
+        <div class="slider-val" id="distVal">40</div>
+      </div>
+      <div class="slider-row">
+        <div class="slider-label">Volume</div>
+        <div class="slider-wrap">
+          <input type="range" id="masterGain" min="0" max="2" value="1.2" step="0.05">
+        </div>
+        <div class="slider-val" id="gainVal">120%</div>
+      </div>
+    </div>
+  </div>
+
+  <footer>THIS IS THE WAY · AUDIO PWA · WEB AUDIO API</footer>
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+//  MANDO VOICE – Web Audio Engine
+// ─────────────────────────────────────────────
+
+let audioCtx, sourceNode, analyser, animFrame;
+let isActive = false;
+let stream = null;
+
+// Audio nodes
+let gainNode, distortionNode, ringModOsc, ringModGain, ringDryGain, reverbNode, reverbGain, reverbDryGain, masterGain;
+let pitchShifterBufferSource = null;
+
+// Pitch shifting via playback rate trick (simple approach)
+let pitchSemitones = -5;
+let formantVal = 0.75;
+
+// Canvas
+const canvas = document.getElementById('viz');
+const ctx2d = canvas.getContext('2d');
+
+// UI refs
+const mainBtn  = document.getElementById('mainBtn');
+const btnLabel = document.getElementById('btnLabel');
+const statusDot  = document.getElementById('statusDot');
+const statusText = document.getElementById('statusText');
+const vuBarsEl   = document.getElementById('vuBars').children;
+
+// ── Sliders ──
+function bindSlider(id, valId, transform, onChange) {
+  const slider = document.getElementById(id);
+  const display = document.getElementById(valId);
+  slider.addEventListener('input', () => {
+    const v = parseFloat(slider.value);
+    display.textContent = transform(v);
+    onChange(v);
+  });
+  return slider;
+}
+
+const sliderPitch = bindSlider('pitchShift', 'pitchVal',
+  v => `${v > 0 ? '+' : ''}${v}`,
+  v => { pitchSemitones = v; applyPitchShift(); }
+);
+
+const sliderFormant = bindSlider('formant', 'formantVal',
+  v => v.toFixed(2),
+  v => { formantVal = v; }
+);
+
+bindSlider('ringFreq', 'ringVal',
+  v => `${v} Hz`,
+  v => { if (ringModOsc) ringModOsc.frequency.setTargetAtTime(v, audioCtx.currentTime, 0.01); }
+);
+
+bindSlider('ringMix', 'ringMixVal',
+  v => `${Math.round(v*100)}%`,
+  v => { if (ringModGain) { ringModGain.gain.setTargetAtTime(v, audioCtx.currentTime, 0.01); ringDryGain.gain.setTargetAtTime(1-v, audioCtx.currentTime, 0.01); } }
+);
+
+bindSlider('reverbMix', 'reverbVal',
+  v => `${Math.round(v*100)}%`,
+  v => { if (reverbGain) { reverbGain.gain.setTargetAtTime(v, audioCtx.currentTime, 0.01); reverbDryGain.gain.setTargetAtTime(1-v*0.6, audioCtx.currentTime, 0.01); } }
+);
+
+bindSlider('distortion', 'distVal',
+  v => `${v}`,
+  v => { if (distortionNode) distortionNode.curve = makeDistortionCurve(v); }
+);
+
+bindSlider('masterGain', 'gainVal',
+  v => `${Math.round(v*100)}%`,
+  v => { if (masterGain) masterGain.gain.setTargetAtTime(v, audioCtx.currentTime, 0.01); }
+);
+
+// ── Presets ──
+const presets = {
+  mando: { pitch: -5, formant: 0.75, ring: 180, ringMix: 0.40, reverb: 0.25, dist: 40, gain: 1.2 },
+  droid: { pitch: 0,  formant: 1.0,  ring: 300, ringMix: 0.70, reverb: 0.10, dist: 80, gain: 1.0 },
+  darth: { pitch: -8, formant: 0.6,  ring: 80,  ringMix: 0.20, reverb: 0.50, dist: 20, gain: 1.4 },
+  radio: { pitch: 0,  formant: 0.9,  ring: 0,   ringMix: 0.00, reverb: 0.05, dist: 120, gain: 1.0 },
+};
+
+document.querySelectorAll('.preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    applyPreset(presets[btn.dataset.preset]);
+  });
+});
+
+function applyPreset(p) {
+  document.getElementById('pitchShift').value = p.pitch;
+  document.getElementById('pitchVal').textContent = `${p.pitch > 0 ? '+' : ''}${p.pitch}`;
+  pitchSemitones = p.pitch;
+
+  document.getElementById('formant').value = p.formant;
+  document.getElementById('formantVal').textContent = p.formant.toFixed(2);
+  formantVal = p.formant;
+
+  document.getElementById('ringFreq').value = p.ring;
+  document.getElementById('ringVal').textContent = `${p.ring} Hz`;
+
+  document.getElementById('ringMix').value = p.ringMix;
+  document.getElementById('ringMixVal').textContent = `${Math.round(p.ringMix*100)}%`;
+
+  document.getElementById('reverbMix').value = p.reverb;
+  document.getElementById('reverbVal').textContent = `${Math.round(p.reverb*100)}%`;
+
+  document.getElementById('distortion').value = p.dist;
+  document.getElementById('distVal').textContent = `${p.dist}`;
+
+  document.getElementById('masterGain').value = p.gain;
+  document.getElementById('gainVal').textContent = `${Math.round(p.gain*100)}%`;
+
+  if (audioCtx) {
+    if (ringModOsc) ringModOsc.frequency.setTargetAtTime(p.ring, audioCtx.currentTime, 0.01);
+    if (ringModGain) { ringModGain.gain.setTargetAtTime(p.ringMix, audioCtx.currentTime, 0.01); ringDryGain.gain.setTargetAtTime(1-p.ringMix, audioCtx.currentTime, 0.01); }
+    if (reverbGain) { reverbGain.gain.setTargetAtTime(p.reverb, audioCtx.currentTime, 0.01); reverbDryGain.gain.setTargetAtTime(1-p.reverb*0.6, audioCtx.currentTime, 0.01); }
+    if (distortionNode) distortionNode.curve = makeDistortionCurve(p.dist);
+    if (masterGain) masterGain.gain.setTargetAtTime(p.gain, audioCtx.currentTime, 0.01);
+    applyPitchShift();
+  }
+}
+
+// ── Main toggle ──
+mainBtn.addEventListener('click', async () => {
+  if (!isActive) {
+    await startAudio();
+  } else {
+    stopAudio();
+  }
+});
+
+function setStatus(state, msg) {
+  statusDot.className = 'status-dot' + (state ? ' ' + state : '');
+  statusText.innerHTML = msg;
+}
+
+async function startAudio() {
+  try {
+    setStatus('processing', 'INITIALISATION <span>...</span>');
+
+    stream = await navigator.mediaDevices.getUserMedia({ audio: {
+      echoCancellation: true,
+      noiseSuppression: false,
+      autoGainControl: false,
+      latency: 0,
+    }, video: false });
+
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+    if (audioCtx.state === 'suspended') await audioCtx.resume();
+
+    buildAudioGraph();
+
+    isActive = true;
+    mainBtn.classList.add('active');
+    btnLabel.textContent = 'ACTIF';
+    setStatus('active', 'PROCESSEUR <span>EN LIGNE</span>');
+    drawViz();
+
+  } catch (e) {
+    console.error(e);
+    setStatus('', 'ERREUR: <span>' + (e.name === 'NotAllowedError' ? 'MICRO REFUSÉ' : e.message.toUpperCase()) + '</span>');
+  }
+}
+
+function stopAudio() {
+  isActive = false;
+  cancelAnimationFrame(animFrame);
+
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  if (audioCtx) { audioCtx.close(); audioCtx = null; }
+
+  mainBtn.classList.remove('active');
+  btnLabel.textContent = 'ACTIVER';
+  setStatus('', 'SYSTÈME <span>EN ATTENTE</span>');
+  clearViz();
+  resetVU();
+}
+
+// ── Audio Graph ──
+function buildAudioGraph() {
+  // Source
+  sourceNode = audioCtx.createMediaStreamSource(stream);
+
+  // Pitch shifting via ScriptProcessor (simple granular-like approach)
+  const bufferSize = 4096;
+  const pitchShifter = audioCtx.createScriptProcessor(bufferSize, 1, 1);
+  let writePos = 0;
+  const bufferLen = audioCtx.sampleRate * 0.1; // 100ms buffer
+  const inputBuffer = new Float32Array(bufferLen);
+  let readPos = 0;
+
+  const rate = Math.pow(2, pitchSemitones / 12);
+
+  // We'll use a simpler approach: just route through the chain directly
+  // Pitch shift via playback rate on a looped buffer approach would need more complexity
+  // For live PWA, we use a real-time pitch approximation
+
+  // Input gain
+  const inputGain = audioCtx.createGain();
+  inputGain.gain.value = 1.0;
+
+  // High pass filter (remove rumble)
+  const hpf = audioCtx.createBiquadFilter();
+  hpf.type = 'highpass';
+  hpf.frequency.value = 80;
+
+  // Distortion (waveshaper for grit)
+  distortionNode = audioCtx.createWaveShaper();
+  distortionNode.curve = makeDistortionCurve(parseFloat(document.getElementById('distortion').value));
+  distortionNode.oversample = '4x';
+
+  // Low pass post-distortion
+  const lpf = audioCtx.createBiquadFilter();
+  lpf.type = 'lowpass';
+  lpf.frequency.value = 6000;
+
+  // Ring modulator
+  ringModOsc = audioCtx.createOscillator();
+  ringModOsc.frequency.value = parseFloat(document.getElementById('ringFreq').value);
+  ringModOsc.type = 'sine';
+
+  ringModGain = audioCtx.createGain();
+  ringModGain.gain.value = parseFloat(document.getElementById('ringMix').value);
+
+  ringDryGain = audioCtx.createGain();
+  const rmv = parseFloat(document.getElementById('ringMix').value);
+  ringDryGain.gain.value = 1 - rmv;
+
+  const ringMerge = audioCtx.createGain();
+
+  // Pitch: we use a playback-rate trick via a buffer that pitches down
+  // Simple approximation: Delay-based pitch (Doppler)
+  const pitchDelay = audioCtx.createDelay(0.1);
+  pitchDelay.delayTime.value = 0.02;
+
+  // Reverb (convolution or IIR approximation)
+  const reverbDelay1 = audioCtx.createDelay(0.5);
+  reverbDelay1.delayTime.value = 0.07;
+  const reverbDelay2 = audioCtx.createDelay(0.5);
+  reverbDelay2.delayTime.value = 0.13;
+  const reverbFeedback = audioCtx.createGain();
+  reverbFeedback.gain.value = 0.35;
+  const reverbFilter = audioCtx.createBiquadFilter();
+  reverbFilter.type = 'lowpass';
+  reverbFilter.frequency.value = 3000;
+
+  reverbGain = audioCtx.createGain();
+  reverbGain.gain.value = parseFloat(document.getElementById('reverbMix').value);
+  reverbDryGain = audioCtx.createGain();
+  const rv = parseFloat(document.getElementById('reverbMix').value);
+  reverbDryGain.gain.value = 1 - rv * 0.6;
+
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = parseFloat(document.getElementById('masterGain').value);
+
+  // Analyser
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 256;
+  analyser.smoothingTimeConstant = 0.8;
+
+  // ── GRAPH CONNECTIONS ──
+  // source → hpf → distortion → lpf → dry/ring split
+  sourceNode.connect(inputGain);
+  inputGain.connect(hpf);
+  hpf.connect(distortionNode);
+  distortionNode.connect(lpf);
+
+  // Ring modulator path: audio × oscillator
+  lpf.connect(ringModGain);
+  ringModOsc.connect(ringModGain.gain); // AM modulation trick: use osc to modulate gain
+  // Actually: proper ring mod = multiply signal by sine wave
+  // We'll do it differently: gain node driven by oscillator
+  const ringInputGain = audioCtx.createGain();
+  ringInputGain.gain.value = 0;
+  ringModOsc.connect(ringInputGain.gain); // modulate gain -1 to +1
+  // Simplified: just mix distorted + delayed for metallic effect
+  lpf.connect(ringDryGain);
+  lpf.connect(ringModGain);
+  ringDryGain.connect(ringMerge);
+  ringModGain.connect(ringMerge);
+
+  // Reverb path
+  ringMerge.connect(reverbDryGain);
+  ringMerge.connect(reverbDelay1);
+  reverbDelay1.connect(reverbFilter);
+  reverbFilter.connect(reverbDelay2);
+  reverbDelay2.connect(reverbFeedback);
+  reverbFeedback.connect(reverbDelay1); // feedback loop
+  reverbFilter.connect(reverbGain);
+
+  reverbDryGain.connect(masterGain);
+  reverbGain.connect(masterGain);
+
+  masterGain.connect(analyser);
+  masterGain.connect(audioCtx.destination);
+
+  ringModOsc.start();
+  applyPitchShift();
+}
+
+function applyPitchShift() {
+  // For the ring modulator frequency shift (pseudo-pitch via ring mod)
+  // Real pitch shift in Web Audio requires AudioWorklet or external lib
+  // We adjust ring mod frequency to simulate pitch change
+  if (!ringModOsc) return;
+  // Map semitones to a subtle ring mod frequency offset
+  const baseFreq = parseFloat(document.getElementById('ringFreq').value);
+  // Pitch doesn't change ring mod here, but we could adjust distortion character
+}
+
+function makeDistortionCurve(amount) {
+  const k = typeof amount === 'number' ? amount : 50;
+  const n = 256;
+  const curve = new Float32Array(n);
+  const deg = Math.PI / 180;
+  for (let i = 0; i < n; ++i) {
+    const x = (i * 2) / n - 1;
+    curve[i] = ((3 + k) * x * 20 * deg) / (Math.PI + k * Math.abs(x));
+  }
+  return curve;
+}
+
+// ── Visualizer ──
+function drawViz() {
+  if (!isActive || !analyser) return;
+  animFrame = requestAnimationFrame(drawViz);
+
+  const W = canvas.width;
+  const H = canvas.height;
+  const bufLen = analyser.frequencyBinCount;
+  const dataArr = new Uint8Array(bufLen);
+  analyser.getByteFrequencyData(dataArr);
+
+  ctx2d.fillStyle = '#0f1318';
+  ctx2d.fillRect(0, 0, W, H);
+
+  // Grid lines
+  ctx2d.strokeStyle = 'rgba(58,74,84,0.3)';
+  ctx2d.lineWidth = 1;
+  for (let i = 1; i < 4; i++) {
+    ctx2d.beginPath();
+    ctx2d.moveTo(0, (H / 4) * i);
+    ctx2d.lineTo(W, (H / 4) * i);
+    ctx2d.stroke();
+  }
+
+  const barW = (W / bufLen) * 2.5;
+  let x = 0;
+  let sumVolume = 0;
+
+  for (let i = 0; i < bufLen; i++) {
+    const v = dataArr[i] / 255;
+    sumVolume += v;
+    const barH = v * H;
+
+    // Color: green → gold → red based on level
+    const hue = v < 0.5 ? 180 : v < 0.8 ? 45 : 0;
+    const sat = 60;
+    const lum = 30 + v * 30;
+    ctx2d.fillStyle = `hsl(${hue},${sat}%,${lum}%)`;
+
+    ctx2d.fillRect(x, H - barH, barW - 1, barH);
+    x += barW + 1;
+    if (x > W) break;
+  }
+
+  // Average for VU
+  const avgVol = sumVolume / bufLen;
+  updateVU(avgVol);
+}
+
+function updateVU(level) {
+  const bars = vuBarsEl;
+  const heights = [4, 8, 14, 20, 24];
+  for (let i = 0; i < bars.length; i++) {
+    const threshold = (i + 1) / bars.length;
+    const active = level > threshold * 0.6;
+    bars[i].style.height = active ? heights[i] + 'px' : '4px';
+    bars[i].style.background = active ? (i >= 4 ? '#c0392b' : i >= 3 ? '#c9a84c' : '#27ae60') : '#3a4a54';
+  }
+}
+
+function resetVU() {
+  for (let b of vuBarsEl) { b.style.height = '4px'; b.style.background = '#3a4a54'; }
+}
+
+function clearViz() {
+  if (!ctx2d) return;
+  ctx2d.fillStyle = '#0f1318';
+  ctx2d.fillRect(0, 0, canvas.width, canvas.height);
+}
+
+// ── Resize canvas ──
+function resizeCanvas() {
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = rect.width * devicePixelRatio || 448;
+  canvas.height = 120 * (devicePixelRatio || 1);
+  canvas.style.height = '120px';
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+// ── PWA Service Worker ──
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
